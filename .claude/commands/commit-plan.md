@@ -56,6 +56,9 @@ Constraints that always apply:
 - No backticks and no `$` in the message; both shells expand them inside the
   double quotes of the paste block.
 - Apostrophes are fine. Double quotes are not; rewrite around them.
+- Never put a ticket or issue number in the message (no `OMC-108`, `TUK-12`,
+  `#42`, not in parentheses, not as a scope), even when the log or the branch
+  name has them.
 
 ## Grouping
 
@@ -79,11 +82,24 @@ Emit one line per commit, valid in both bash and fish (the user's shell is
 fish), so no arrays, no `export`, no `$'...'`:
 
 ```
-git add -- <paths> && git commit -m "<message>"
+git commit -m "<message>" -- <paths>
+git add -- <untracked paths> && git commit -m "<message>" -- <paths>
 ```
 
+Commit by pathspec, not by staging first: `git commit -- <paths>` commits the
+working-tree state of exactly those paths and leaves anything else already in
+the index for a later group. It takes modified files, deletions (staged or not)
+and both sides of a rename, including an old path that `git add` would reject
+because `git mv` already staged it. The commit carries every path of the group,
+old rename sides included.
+
+Only untracked (`??`) paths need the `git add -- <path>` prefix, since commit
+cannot see them; omit the prefix when the group has none. Never `git add` a
+path that is gone from the working tree.
+
 Use explicit paths, never `git add .` or `-A`. Quote any path containing a
-space. Deletions and untracked files are staged by `git add -- <path>` as-is.
+space. If a file is partially staged (`MM`), say so: committing by path takes
+the whole working-tree version, not just the staged hunks.
 
 Then put that block on the clipboard: write it to
 `$TMPDIR/claude-commit-plan.txt` with a quoted heredoc and run
@@ -109,9 +125,9 @@ commands you ran.
 3. chore(deps): bump vite to 7.1.4
    package.json, pnpm-lock.yaml
 
-git add -- src/Checkout/Voucher.php tests/Unit/VoucherTest.php && git commit -m "bugfix(checkout): reject expired vouchers before totals run"
-git add -- src/Checkout/VoucherCollection.php src/Checkout/Cart.php && git commit -m "refactor: rename VoucherBag to VoucherCollection"
-git add -- package.json pnpm-lock.yaml && git commit -m "chore(deps): bump vite to 7.1.4"
+git add -- tests/Unit/VoucherTest.php && git commit -m "bugfix(checkout): reject expired vouchers before totals run" -- src/Checkout/Voucher.php tests/Unit/VoucherTest.php
+git commit -m "refactor: rename VoucherBag to VoucherCollection" -- src/Checkout/VoucherBag.php src/Checkout/VoucherCollection.php src/Checkout/Cart.php
+git commit -m "chore(deps): bump vite to 7.1.4" -- package.json pnpm-lock.yaml
 
 Left out: .env.local (secret), dist/ (build output), src/Cart.php:88 (console.log)
 Clipboard: 3 commands copied
