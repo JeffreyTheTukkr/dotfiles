@@ -54,8 +54,11 @@ Cross-project preferences. Each repo's CLAUDE.md overrides anything here.
 - Local sites run in **DDEV** (one project per repo, own database each) on
   `https://<name>.test`; `.ddev/` is globally gitignored, so never commit it or
   suggest committing it. Theme-only WordPress repos keep WordPress core in
-  `.ddev/wordpress` with the repo mounted as its theme. Projects and colima are
-  started by hand; never leave them running after testing (`ddev poweroff`).
+  `.ddev/wordpress` with the repo mounted as its theme. When a command needs the
+  container and DDEV is down, start it yourself (`colima start`, then
+  `ddev start`) and run the command; never hand it back to me to run. Keep it
+  running for the whole session, also between turns and test runs. Only
+  `ddev poweroff` / `colima stop` when I say we're done or the task is wrapped up.
   Anything that needs the database or the project's PHP version runs in the
   container: `ddev composer`, `ddev artisan`, `ddev wp`, `ddev exec bin/console`.
   JS installs and builds run on the host with pnpm. Ignore repo instructions
@@ -103,3 +106,6 @@ Cross-project preferences. Each repo's CLAUDE.md overrides anything here.
 - After implementing anything built from a Figma design, run `/design-review`
   before claiming done and address what it surfaces. Measure the rendered page
   against the Figma source; a screenshot hides geometry errors.
+- When dispatching subagents via `superpowers:dispatching-parallel-agents`, pass
+  `model: "sonnet"` (or `"haiku"` for pure search/lookup tasks). Keep Opus only
+  for agents whose task needs real judgment (architecture, tricky debugging).
