@@ -40,6 +40,10 @@ set showmatch
 set wildmenu
 set wildmode=list:longest
 
+" file explorer
+let g:netrw_liststyle = 3
+let g:netrw_banner = 0
+
 " plugins
 set rtp+=~/.config/vim
 call plug#begin('~/.config/vim/plugins')
@@ -47,6 +51,10 @@ Plug 'editorconfig/editorconfig-vim'
 Plug 'junegunn/fzf'
 Plug 'junegunn/fzf.vim'
 call plug#end()
+
+if executable('fd')
+    let $FZF_DEFAULT_COMMAND = 'fd --type f --hidden --exclude .git --exclude vendor --exclude node_modules --exclude .ddev --exclude .playwright-mcp'
+endif
 
 " shortcodes
 nnoremap <leader>f :Files<CR>
