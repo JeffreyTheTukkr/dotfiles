@@ -48,7 +48,6 @@
       "Bash(pnpm run:*)",
       "Bash(pnpm build:*)",
       "Bash(pnpm typecheck:*)",
-      "Bash(npm run:*)",
       "Bash(composer test:*)",
       "Bash(composer lint:*)",
       "Bash(phpstan:*)",
@@ -67,7 +66,9 @@
       "Bash(cargo test:*)",
       "Bash(cargo clippy:*)",
       "Bash(cargo build:*)",
-      "Bash(sed -n:*)"
+      "Bash(sed -n:*)",
+      "Bash(ansible-lint:*)",
+      "Bash(shellcheck:*)"
     ],
     "ask": [
       "Bash(git commit:*)",
@@ -80,7 +81,7 @@
       "/tmp"
     ]
   },
-  "model": "opus[1m]",
+  "model": "opus",
   "skillOverrides": {
     "figma:figma-swiftui": "off",
     "figma:figma-shaders": "off",
@@ -132,17 +133,59 @@
   },
   "feedbackDrafts": "off",
   "effortLevel": "high",
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "high",
+      "autoCompactWindow": "auto"
+    },
+    "claude-fable-5-2": {
+      "effortLevel": "high",
+      "autoCompactWindow": "auto"
+    },
+    "claude-sonnet-5-5": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-haiku-5-5": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-fable-5-1": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-sonnet-5": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-opus-5": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-fable-5": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-opus-4-8": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-opus-4-7": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-mythos-5-2": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-mythos-5-1": {
+      "autoCompactWindow": "auto"
+    }
+  },
   "autoCompactWindow": 500000,
   "promptSuggestionEnabled": false,
   "autoUpdatesChannel": "stable",
   "tui": "fullscreen",
+  "skipDangerousModePermissionPrompt": true,
   "skipWorkflowUsageWarning": true,
   "remoteControlAtStartup": true,
   "inputNeededNotifEnabled": true,
   "agentPushNotifEnabled": true,
-  "modelSettings": {
-    "claude-opus-5-5": {
-      "effortLevel": "high"
-    }
+  "autoMode": {
+    "soft_deny": [
+      "$defaults",
+      "Bash(git push:*) to a branch that auto-deploys to production, such as a `production` branch wired to Plesk or a similar deploy hook"
+    ]
   }
 }

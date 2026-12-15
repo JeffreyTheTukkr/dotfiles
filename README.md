@@ -32,6 +32,7 @@ docker
 docker-compose
 ddev
 mkcert
+shellcheck
 aerospace
 ```
 
