@@ -4,6 +4,9 @@ set fish_greeting
 # set colima config directory
 set -gx COLIMA_HOME ~/.config/colima
 
+set -gx EDITOR nvim
+set -gx VISUAL nvim
+
 # init homebrew
 eval "$(/opt/homebrew/bin/brew shellenv)"
 
@@ -11,6 +14,7 @@ eval "$(/opt/homebrew/bin/brew shellenv)"
 if status is-interactive
     set -x STARSHIP_CONFIG ~/.config/starship/starship.toml
     starship init fish | source
+    fzf --fish | source
 end
 
 # fix psql issue
