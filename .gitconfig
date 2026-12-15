@@ -1,16 +1,43 @@
 [user]
-	email = 39796883+JeffreyTheTukkr@users.noreply.github.com
-	name = Jeffrey
-	signingkey = /Users/jeffrey/.ssh/id_ed25519.pub
+    email = 39796883+JeffreyTheTukkr@users.noreply.github.com
+    name = Jeffrey
+    signingkey = /Users/jeffrey/.ssh/id_ed25519.pub
+
+[init]
+    defaultBranch = main
+
+[fetch]
+    prune = true
+
+[pull]
+    ff = only
 
 [push]
-	autoSetupRemote = true
+    autoSetupRemote = true
+
+[rebase]
+    autoStash = true
+
+[rerere]
+    enabled = true
+
+[branch]
+    sort = -committerdate
+
+[diff]
+    algorithm = histogram
 
 [commit]
-	gpgsign = true
+    gpgsign = true
+
+[tag]
+    gpgsign = true
 
 [gpg]
-	format = ssh
+    format = ssh
+
+[gpg "ssh"]
+    allowedSignersFile = /Users/jeffrey/.config/git/allowed_signers
 
 [core]
     pager = delta
@@ -26,8 +53,3 @@
 
 [merge]
     conflictStyle = zdiff3
-
-[tag]
-	gpgsign = true
-[gpg "ssh"]
-	allowedSignersFile = /Users/jeffrey/.config/git/allowed_signers
