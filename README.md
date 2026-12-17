@@ -21,7 +21,6 @@ htop
 ghostty
 fish
 herdr
-tmux
 starship
 mise (node, pnpm, go)
 php (homebrew, shivammathur/php tap)
@@ -61,7 +60,6 @@ ln -sfn ~/code/personal/dotfiles/aerospace/aerospace.toml ~/.config/aerospace/ae
 ln -sfn ~/code/personal/dotfiles/bat/config ~/.config/bat/config
 ln -sfn ~/code/personal/dotfiles/colima/default.yaml ~/.config/colima/_templates/default.yaml
 ln -sfn ~/code/personal/dotfiles/htop/htoprc ~/.config/htop/htoprc
-ln -sfn ~/code/personal/dotfiles/tmux/.tmux.conf ~/.tmux.conf
 ln -sfn ~/code/personal/dotfiles/vim/vimrc ~/.config/vim/vimrc
 ln -sfn ~/.config/vim/vimrc ~/.config/nvim/init.vim
 
