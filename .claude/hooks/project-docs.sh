@@ -12,9 +12,17 @@ rel=${root#"$HOME"/code/}
 org=${rel%%/*}
 repo=${rel#*/}
 repo=${repo%%/*}
-doc="$HOME/.claude/project-docs/$org-$repo/CLAUDE.md"
+docs="$HOME/.claude/project-docs/$org-$repo"
+doc="$docs/CLAUDE.md"
 
 [[ -f "$doc" ]] || exit 0
-echo "Project docs from $doc:"
+
+size=$(wc -c <"$doc" | tr -d ' ')
+if ((size > 8000)); then
+    echo "WARNING: $doc is $size bytes. Hook output over about 10 KB is cut to a 2 KB preview, so read the file in full now, and move detail out of it into topic files in $docs before you add anything."
+    echo
+fi
+
+echo "Project docs from $doc (detail docs, runbooks and plans live next to it in $docs; read them when the task touches their topic):"
 echo
 cat "$doc"

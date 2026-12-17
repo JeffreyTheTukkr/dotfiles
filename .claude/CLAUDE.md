@@ -85,8 +85,35 @@ Cross-project preferences. Each repo's CLAUDE.md overrides anything here.
   docs, files other tooling reads) where they belong, in the repo.
 - A SessionStart hook (`dotfiles/.claude/hooks/project-docs.sh`) loads
   `~/.claude/project-docs/<org>-<repo>/CLAUDE.md` for the repo a session starts
-  in. When working in another repo mid-session, read its file yourself. Keep
-  these files current when the local setup of a repo changes.
+  in. When working in another repo mid-session, read its file yourself.
+- Keep each `CLAUDE.md` under 7.5 KB: hook output over about 10 KB is cut to a
+  2 KB preview, so a bigger file never loads. It holds what stays true: the
+  `## URLs` section at the top (local, staging, production, admin), local setup,
+  commands, deploy, and the gotchas that cause mistakes. Detail goes in topic
+  files next to it (`gotchas.md`, `deploy-runbook.md`, `state.md`), listed in
+  its `## Detail docs` index.
+- Update the docs when setup, deploy steps, URLs or a gotcha changes, and record
+  decisions with their reason. Don't log per-ticket status, commit hashes or
+  "done in Linear" notes; git and Linear already hold those. Steps that must run
+  on the next deploy go in the runbook's pending section until they've run.
+
+## Reporting back
+
+- After a change I can see in a browser, end with the exact URLs to check: local
+  first, then staging or production when it's deployed there. Take them from the
+  project doc's `## URLs` section.
+- Mail drafts (Gmail) follow `~/.claude/voice.md`. Draft only; never send.
+
+## Browser
+
+- Playwright saves screenshots and other files under `.playwright-mcp/` in the
+  repo (globally gitignored), or returns them inline; a path outside the repo
+  can be refused. Its `browser_run_code_unsafe` runs in the page, so there is no
+  `require` or `fs`; read local files with the Read tool instead.
+- browser-use drives my real Chrome, where I'm already logged in: use it for
+  admin panels (Plesk, TransIP, Jenkins, GitHub settings) instead of asking me
+  to log in to Playwright. Never call its `browser_feedback` tool; it sends
+  session details to Browser Use.
 
 ## Git
 
