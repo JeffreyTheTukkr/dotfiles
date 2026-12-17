@@ -121,7 +121,8 @@
     "superpowers@claude-plugins-official": true,
     "playwright@claude-plugins-official": true,
     "figma@claude-plugins-official": true,
-    "browser-use@anthropic-plugin-directory": true
+    "browser-use@anthropic-plugin-directory": true,
+    "monthly-report-pdf@synced": false
   },
   "extraKnownMarketplaces": {
     "claude-plugins-official": {
