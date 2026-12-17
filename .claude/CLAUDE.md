@@ -61,6 +61,9 @@ Cross-project preferences. Each repo's CLAUDE.md overrides anything here.
   `ddev poweroff` / `colima stop` when I say we're done or the task is wrapped up.
   Anything that needs the database or the project's PHP version runs in the
   container: `ddev composer`, `ddev artisan`, `ddev wp`, `ddev exec bin/console`.
+  DDEV runs in Mutagen mode (faster than plain virtiofs here), so run
+  `ddev mutagen sync` once before tests or a check that reads files you just
+  edited.
   JS installs and builds run on the host with pnpm. Ignore repo instructions
   that start host servers (`composer run dev`, `artisan serve`, `wp server`,
   the compose files); repo-specific DDEV details are in the project docs.
