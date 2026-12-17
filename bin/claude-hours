@@ -1,0 +1,315 @@
+#!/usr/bin/env python3
+"""Turn Claude Code prompt history into 5-minute time entries for MicroTrack.
+
+Attention model: at any moment the time belongs to the session I last typed a
+prompt into. It lasts while Claude works on that turn (capped), plus a short
+review tail, and runs on to the next prompt when the gap is short. Parallel
+sessions, in the same project or not, therefore never count a minute twice.
+"""
+
+import argparse
+import collections
+import datetime as dt
+import glob
+import json
+import os
+import sqlite3
+import sys
+from zoneinfo import ZoneInfo
+
+HOME = os.path.expanduser("~")
+HISTORY = os.path.join(HOME, ".claude", "history.jsonl")
+PROJECTS = os.path.join(HOME, ".claude", "projects")
+DB = os.environ.get(
+    "MICROTRACK_DB",
+    os.path.join(HOME, "Library", "Application Support", "MicroTrack", "data.sqlite3"),
+)
+SLOT = 5
+MAX_ENTRY = 120
+TZ = None
+
+
+def parse_args():
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--from", dest="start", help="first day, YYYY-MM-DD (default today)")
+    p.add_argument("--to", dest="end", help="last day, YYYY-MM-DD (default --from)")
+    p.add_argument("--project", help="only repos whose path contains this text")
+    p.add_argument("--tz", help="timezone I worked in, e.g. Europe/Amsterdam (default the system zone)")
+    p.add_argument("--idle", type=float, default=10, help="minutes of silence that still count (default 10)")
+    p.add_argument("--tail", type=float, default=3, help="review minutes after a turn ends (default 3)")
+    p.add_argument("--turn-cap", type=float, default=10, help="most minutes of one Claude turn that count (default 10)")
+    p.add_argument("--min-slot", type=float, default=2, help="minutes needed to claim a 5-minute slot (default 2)")
+    p.add_argument("--json", action="store_true", help="print entries as JSON")
+    p.add_argument("--db", default=DB, help="MicroTrack database")
+    p.add_argument("--projects", action="store_true", help="list MicroTrack projects and exit")
+    p.add_argument("--apply", metavar="FILE", help="insert the entries in FILE into MicroTrack")
+    return p.parse_args()
+
+
+def local(ts):
+    return dt.datetime.fromtimestamp(ts, TZ) if TZ else dt.datetime.fromtimestamp(ts)
+
+
+def epoch(day, minute):
+    wall = dt.datetime.combine(day, dt.time.min) + dt.timedelta(minutes=minute)
+    return (wall.replace(tzinfo=TZ) if TZ else wall).timestamp()
+
+
+def connect_ro(path):
+    return sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+
+
+def repo_of(path):
+    rel = os.path.relpath(path, os.path.join(HOME, "code"))
+    if rel == ".":
+        return "~/code"
+    if rel.startswith(".."):
+        return path.replace(HOME, "~")
+    return "/".join(rel.split(os.sep)[:2])
+
+
+def is_command(text):
+    return text.startswith("/") and " " not in text.strip()
+
+
+def load_prompts(start, end):
+    """Prompts from the day before start through end, plus every prompt time per session."""
+    lo = epoch(start - dt.timedelta(days=1), 0)
+    hi = epoch(end + dt.timedelta(days=1), 0)
+    prompts, all_times = [], collections.defaultdict(list)
+    with open(HISTORY, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            try:
+                o = json.loads(line)
+            except ValueError:
+                continue
+            sid = o.get("sessionId")
+            if not sid or not o.get("timestamp"):
+                continue
+            t = o["timestamp"] / 1000
+            all_times[sid].append(t)
+            if lo <= t < hi:
+                prompts.append({
+                    "t": t,
+                    "sid": sid,
+                    "repo": repo_of(o.get("project") or ""),
+                    "text": (o.get("display") or "").strip(),
+                })
+    prompts.sort(key=lambda p: p["t"])
+    for times in all_times.values():
+        times.sort()
+    return prompts, all_times
+
+
+def transcript_times(sessions):
+    out = {}
+    for sid in sessions:
+        times = []
+        for f in glob.glob(os.path.join(PROJECTS, "*", sid + ".jsonl")):
+            with open(f, encoding="utf-8", errors="replace") as fh:
+                for line in fh:
+                    if '"timestamp"' not in line:
+                        continue
+                    try:
+                        ts = json.loads(line).get("timestamp")
+                    except ValueError:
+                        continue
+                    if isinstance(ts, str):
+                        try:
+                            times.append(dt.datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp())
+                        except ValueError:
+                            pass
+        if times:
+            out[sid] = sorted(times)
+    return out
+
+
+def attention(prompts, all_times, transcripts, idle, tail, turn_cap):
+    """Non-overlapping (start, end, sid) intervals in epoch seconds."""
+    intervals = []
+    for i, p in enumerate(prompts):
+        nxt_any = prompts[i + 1]["t"] if i + 1 < len(prompts) else float("inf")
+        nxt_own = next((t for t in all_times[p["sid"]] if t > p["t"]), float("inf"))
+        done = [t for t in transcripts.get(p["sid"], []) if p["t"] <= t < nxt_own - 1]
+        turn_end = min(max(done) if done else p["t"] + 60, p["t"] + turn_cap * 60)
+        work_end = turn_end + tail * 60
+        end = nxt_any if nxt_any - work_end <= idle * 60 else work_end
+        end = min(end, nxt_any)
+        if end > p["t"]:
+            intervals.append((p["t"], end, p["sid"]))
+    return intervals
+
+
+def slots(intervals, min_slot):
+    """Map (date, slot start minute) to the winning sid, by wall-clock time."""
+    fill = collections.defaultdict(lambda: collections.defaultdict(float))
+    for start, end, sid in intervals:
+        t = start
+        while t < end:
+            d = local(t)
+            minute = d.hour * 60 + d.minute + (d.second + d.microsecond / 1e6) / 60
+            slot = int(minute // SLOT) * SLOT
+            step = max(min(end - t, (slot + SLOT - minute) * 60), 1e-3)
+            fill[(d.date(), slot)][sid] += step / 60
+            t += step
+    won = {}
+    for key, per in fill.items():
+        if sum(per.values()) >= min_slot:
+            won[key] = max(per, key=per.get)
+    return won
+
+
+def build(won, prompts, keep, start, end):
+    repo = {p["sid"]: p["repo"] for p in prompts}
+    entries = []
+    for (day, slot), sid in sorted(won.items()):
+        if sid not in keep or not start <= day <= end:
+            continue
+        last = entries[-1] if entries else None
+        if (last and last["session"] == sid and last["date"] == day.isoformat()
+                and last["end_min"] == slot and last["end_min"] - last["start_min"] < MAX_ENTRY):
+            last["end_min"] += SLOT
+        else:
+            entries.append({"date": day.isoformat(), "start_min": slot, "end_min": slot + SLOT,
+                            "session": sid, "repo": repo[sid]})
+    by_sid = collections.defaultdict(list)
+    for e in entries:
+        e["start"] = "%02d:%02d" % divmod(e["start_min"], 60)
+        e["end"] = "%02d:%02d" % divmod(e["end_min"], 60)
+        e["minutes"] = e["end_min"] - e["start_min"]
+        by_sid[e["session"]].append(e)
+    texts = collections.defaultdict(list)
+    for p in prompts:
+        if p["text"] and not is_command(p["text"]):
+            texts[p["sid"]].append(p)
+    for sid, group in by_sid.items():
+        lower = float("-inf")
+        for i, e in enumerate(group):
+            last = i + 1 == len(group)
+            upper = float("inf") if last else epoch(dt.date.fromisoformat(e["date"]), e["end_min"])
+            e["prompts"] = [p["text"][:200] for p in texts[sid] if lower <= p["t"] < upper][:8]
+            lower = upper
+    return entries
+
+
+def show(entries):
+    total = collections.Counter()
+    for e in entries:
+        total[e["repo"]] += e["minutes"]
+        first = e["prompts"][0] if e["prompts"] else "(commands only)"
+        print(f'{e["date"]}  {e["start"]}-{e["end"]}  {e["minutes"]:>3}m  {e["repo"]:<28} '
+              f'{e["session"][:8]}  {first[:70]}')
+    print()
+    for repo, m in total.most_common():
+        print(f"{repo:<28} {m // 60:>2}:{m % 60:02d}")
+    m = sum(total.values())
+    print(f"{'total':<28} {m // 60:>2}:{m % 60:02d}")
+
+
+def warn(msg):
+    print(f"warning: {msg}", file=sys.stderr)
+
+
+def list_projects(db):
+    con = connect_ro(db)
+    rows = con.execute(
+        "select p.id, coalesce(c.company_name, trim(coalesce(c.firstname, '') || ' ' || c.lastname)), p.name "
+        "from projects p join clients c on c.id = p.client_id "
+        "where p.archived_at is null and c.archived_at is null order by 2, 3"
+    )
+    for pid, client, name in rows:
+        print(f"{pid:>4}  {client}  /  {name}")
+
+
+def to_min(hhmm):
+    h, m = hhmm.split(":")
+    return int(h) * 60 + int(m)
+
+
+def apply(db, path):
+    with open(path, encoding="utf-8") as fh:
+        rows = json.load(fh)
+    con = sqlite3.connect(db)
+    backups = os.path.join(os.path.dirname(db), "backups")
+    os.makedirs(backups, exist_ok=True)
+    stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    target = os.path.join(backups, f"data-before-claude-hours-{stamp}.sqlite3")
+    with sqlite3.connect(target) as dst:
+        con.backup(dst)
+    billable_default = con.execute("select billable from settings where id = 1").fetchone()[0]
+    now = dt.datetime.now(dt.timezone.utc).isoformat()
+    try:
+        con.execute("begin immediate")
+        for r in rows:
+            try:
+                day = dt.date.fromisoformat(r["date"]).isoformat()
+            except (KeyError, TypeError, ValueError):
+                raise SystemExit(f"bad date in {r}")
+            a, b = to_min(r["start"]), to_min(r["end"])
+            if not (a % SLOT == 0 and b % SLOT == 0 and 0 <= a < b <= 1440):
+                raise SystemExit(f"bad times in {r}")
+            client = con.execute("select client_id from projects where id = ?", (r["project_id"],)).fetchone()
+            if not client:
+                raise SystemExit(f"unknown project_id in {r}")
+            clash = con.execute(
+                "select id from time_entries where entry_date = ? and started_at < ? "
+                "and coalesce(ended_at, 1440) > ?",
+                (day, b, a),
+            ).fetchone()
+            if clash:
+                raise SystemExit(f"overlaps entry {clash[0]}: {r}")
+            con.execute(
+                "insert into time_entries (client_id, project_id, entry_date, started_at, ended_at, "
+                "description, billable, created_at, updated_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (client[0], r["project_id"], day, a, b, r["description"],
+                 int(r.get("billable", billable_default)), now, now),
+            )
+        con.commit()
+    except BaseException:
+        con.rollback()
+        raise
+    finally:
+        con.close()
+    print(f"inserted {len(rows)} entries; backup at {target}")
+
+
+def main():
+    global TZ
+    args = parse_args()
+    if args.projects:
+        list_projects(args.db)
+        return
+    if args.apply:
+        apply(args.db, args.apply)
+        return
+    TZ = ZoneInfo(args.tz) if args.tz else None
+    today = local(dt.datetime.now().timestamp()).date()
+    start = dt.date.fromisoformat(args.start) if args.start else today
+    end = dt.date.fromisoformat(args.end) if args.end else start
+    if not args.tz:
+        then = dt.datetime.fromtimestamp(epoch(start, 720)).astimezone().utcoffset()
+        if then != dt.datetime.now().astimezone().utcoffset():
+            warn(f"{start} had a different UTC offset than now; pass --tz if you worked in another timezone")
+    prompts, all_times = load_prompts(start, end)
+    keep = {p["sid"] for p in prompts if not args.project or args.project in p["repo"]}
+    in_range = {p["sid"] for p in prompts if p["sid"] in keep and start <= local(p["t"]).date() <= end}
+    if not in_range:
+        print("no prompts in that range", file=sys.stderr)
+        return
+    transcripts = transcript_times({p["sid"] for p in prompts})
+    missing = len(in_range - transcripts.keys())
+    if missing:
+        warn(f"{missing} of {len(in_range)} sessions have no transcript left (Claude Code deletes them after "
+             "cleanupPeriodDays); their long turns count as 1 minute, so hours come out low")
+    intervals = attention(prompts, all_times, transcripts, args.idle, args.tail, args.turn_cap)
+    won = slots(intervals, args.min_slot)
+    entries = build(won, prompts, keep, start, end)
+    if args.json:
+        json.dump(entries, sys.stdout, indent=2, ensure_ascii=False)
+        print()
+    else:
+        show(entries)
+
+
+if __name__ == "__main__":
+    main()

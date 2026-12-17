@@ -49,6 +49,7 @@ ln -sfn ~/code/personal/dotfiles/.editorconfig ~/.editorconfig
 ln -sfn ~/code/personal/dotfiles/.claude/CLAUDE.md ~/.claude/CLAUDE.md
 ln -sfn ~/code/personal/dotfiles/.claude/settings.json ~/.claude/settings.json
 ln -sfn ~/code/personal/dotfiles/.claude/commands ~/.claude/commands
+ln -sfn ~/code/personal/dotfiles/bin/claude-hours ~/.local/bin/claude-hours
 ln -sfn ~/code/personal/dotfiles/fish/config.fish ~/.config/fish/config.fish
 ln -sfn ~/code/personal/dotfiles/fish/conf.d/abbr.fish ~/.config/fish/conf.d/abbr.fish
 ln -sfn ~/code/personal/dotfiles/fish/fish_plugins ~/.config/fish/fish_plugins
