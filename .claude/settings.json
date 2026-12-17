@@ -4,6 +4,7 @@
     "pr": "",
     "sessionUrl": false
   },
+  "cleanupPeriodDays": 365,
   "env": {
     "PLAYWRIGHT_MCP_ALLOW_UNRESTRICTED_FILE_ACCESS": "true"
   },
