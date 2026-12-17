@@ -2,6 +2,11 @@ onboarding = false
 
 [ui]
 prompt_new_tab_name = false
+sidebar_start_collapsed = true
+sidebar_collapsed_mode = "hidden"
+tab_bar_right = [
+    { type = "command", command = "~/code/personal/dotfiles/herdr/spaces.sh", interval_seconds = 2, timeout_seconds = 2 },
+]
 
 [ui.toast]
 delivery = "herdr"
@@ -46,6 +51,8 @@ toggle_sidebar = "prefix+b"
 new_workspace = "prefix+n"
 
 workspace_picker = "prefix+l"
+switch_workspace = "prefix+1..9"
+switch_tab = "prefix+shift+1..9"
 resize_mode = ""
 
 [[keys.command]]
