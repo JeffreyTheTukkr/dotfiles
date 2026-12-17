@@ -42,6 +42,7 @@ def parse_args():
     p.add_argument("--json", action="store_true", help="print entries as JSON")
     p.add_argument("--db", default=DB, help="MicroTrack database")
     p.add_argument("--projects", action="store_true", help="list MicroTrack projects and exit")
+    p.add_argument("--examples", type=int, metavar="N", help="print my latest N MicroTrack descriptions and exit")
     p.add_argument("--apply", metavar="FILE", help="insert the entries in FILE into MicroTrack")
     return p.parse_args()
 
@@ -221,6 +222,17 @@ def list_projects(db):
         print(f"{pid:>4}  {client}  /  {name}")
 
 
+def examples(db, n):
+    con = connect_ro(db)
+    rows = con.execute(
+        "select description from time_entries where trim(coalesce(description, '')) <> '' "
+        "group by description order by max(entry_date || printf('%04d', started_at)) desc limit ?",
+        (n,),
+    )
+    for (description,) in rows:
+        print(description)
+
+
 def to_min(hhmm):
     h, m = hhmm.split(":")
     return int(h) * 60 + int(m)
@@ -278,6 +290,9 @@ def main():
     args = parse_args()
     if args.projects:
         list_projects(args.db)
+        return
+    if args.examples:
+        examples(args.db, args.examples)
         return
     if args.apply:
         apply(args.db, args.apply)

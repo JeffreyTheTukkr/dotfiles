@@ -26,9 +26,8 @@ and ask once; save my answer to the file. Never guess a project.
 ## Write the entries
 
 - One line per task, in Dutch, in my style: short and concrete, the thing done
-  or the person it's for, no sentence. Examples from my own log: "Feedback
-  punten Marcel", "Menu + LP excl montage", "Stroethal livezetten (check klant
-  David)", "NGINX config aanpassing Julian", "Toevoegen onderhouds producten".
+  or the person it's for, no sentence. Run `claude-hours --examples 20` for my
+  latest descriptions and match them.
 - Base it on the prompts, not on the repo name. Leave out the tooling
   (commit plans, Linear updates, compacting).
 - Merge neighbouring entries of the same project when they are the same task.

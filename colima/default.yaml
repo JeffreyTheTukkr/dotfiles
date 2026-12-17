@@ -1,5 +1,7 @@
 vmType: vz
 arch: aarch64
-cpu: 4
-memory: 12
-
+mountType: virtiofs
+runtime: docker
+cpu: 10
+memory: 16
+disk: 150
